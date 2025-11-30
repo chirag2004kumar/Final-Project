@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Login | Energy Predictor</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #89f7fe, #66a6ff);
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.container {
+    width: 360px;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0px 4px 20px rgba(0,0,0,0.2);
+}
+
+.container h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    color: #333;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #bbb;
+    border-radius: 8px;
+    margin-top: 10px;
+    box-sizing: border-box;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    background: #287bff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    margin-top: 15px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+button:hover {
+    background: #1562d6;
+}
+
+button:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+}
+
+#registerBox {
+    display: none;
+    margin-top: 15px;
+}
+
+.toggleText {
+    text-align: center;
+    margin-top: 15px;
+    color: #444;
+    cursor: pointer;
+}
+
+.toggleText:hover {
+    text-decoration: underline;
+}
+
+.message {
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 5px;
+    text-align: center;
+    display: none;
+}
+
+.message.error {
+    background: #ffebee;
+    color: #c62828;
+    border: 1px solid #ef5350;
+}
+
+.message.success {
+    background: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #66bb6a;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>Login</h2>
+
+    <div id="message" class="message"></div>
+
+    <input id="loginEmail" type="email" placeholder="Email" autocomplete="email">
+    <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password">
+    
+    <button id="loginBtn" onclick="loginUser()">Login</button>
+
+    <p class="toggleText" onclick="showRegister()">
+        New user? Please register
+    </p>
+
+    <!-- Registration Form -->
+    <div id="registerBox">
+        <h2>Register</h2>
+
+        <input id="regUsername" type="text" placeholder="Username" autocomplete="username">
+        <input id="regEmail" type="email" placeholder="Email" autocomplete="email">
+        <input id="regPassword" type="password" placeholder="Password (min 6 chars)" autocomplete="new-password">
+        <input id="regLocation" type="text" placeholder="Enter Location (e.g., Mumbai)">
+
+        <button id="registerBtn" onclick="registerUser()">Create Account</button>
+
+        <p class="toggleText" onclick="hideRegister()">
+            Already have an account? Login
+        </p>
+    </div>
+</div>
+
+<script>
+const SERVER_URL = "https://ml-energy-calculator.onrender.com";
+
+function showMessage(text, type) {
+    const msg = document.getElementById('message');
+    msg.textContent = text;
+    msg.className = `message ${type}`;
+    msg.style.display = 'block';
+    
+    setTimeout(() => {
+        msg.style.display = 'none';
+    }, 5000);
+}
+
+function showRegister() {
+    document.getElementById('registerBox').style.display = "block";
+}
+
+function hideRegister() {
+    document.getElementById('registerBox').style.display = "none";
+}
+
+async function loginUser() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const loginBtn = document.getElementById('loginBtn');
+
+    if (!email || !password) {
+        showMessage("Please enter both email and password", "error");
+        return;
+    }
+
+    loginBtn.disabled = true;
+    loginBtn.textContent = "Logging in...";
+
+    try {
+        const res = await fetch(`${SERVER_URL}/login`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email, password }),
+            credentials: "include"
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'ok') {
+            showMessage("✅ Login successful! Redirecting...", "success");
+            
+            // Wait a moment for cookie to be set
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            if (data.role === 'admin') {
+                console.log("Redirecting to admin panel...");
+                window.location.href = "admin.html";
+            } else {
+                console.log("Redirecting to main app...");
+                window.location.href = "index.html";
+            }
+        } else {
+            showMessage("❌ " + (data.message || "Login failed"), "error");
+            loginBtn.disabled = false;
+            loginBtn.textContent = "Login";
+        }
+    } catch (error) {
+        console.error("Login error:", error);
+        showMessage("❌ Network error. Please try again.", "error");
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Login";
+    }
+}
+
+async function registerUser() {
+    const username = document.getElementById('regUsername').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPassword').value;
+    const location = document.getElementById('regLocation').value.trim();
+    const registerBtn = document.getElementById('registerBtn');
+
+    if (!username || !email || !password || !location) {
+        showMessage("Please fill all fields", "error");
+        return;
+    }
+
+    if (password.length < 6) {
+        showMessage("Password must be at least 6 characters", "error");
+        return;
+    }
+
+    if (!email.includes('@')) {
+        showMessage("Please enter a valid email", "error");
+        return;
+    }
+
+    registerBtn.disabled = true;
+    registerBtn.textContent = "Creating account...";
+
+    try {
+        const res = await fetch(`${SERVER_URL}/register`, {
+            method: 'POST',
+            headers:{ 'Content-Type':'application/json' },
+            body: JSON.stringify({ username, email, password, location }),
+            credentials: "include"
+        });
+
+        const data = await res.json();
+
+        if (data.status === "ok") {
+            showMessage("✅ " + data.message + " Please login now.", "success");
+            hideRegister();
+            
+            // Pre-fill login email
+            document.getElementById('loginEmail').value = email;
+            document.getElementById('loginPassword').focus();
+        } else {
+            showMessage("❌ " + data.message, "error");
+        }
+    } catch (error) {
+        console.error("Registration error:", error);
+        showMessage("❌ Network error. Please try again.", "error");
+    } finally {
+        registerBtn.disabled = false;
+        registerBtn.textContent = "Create Account";
+    }
+}
+
+// Allow Enter key to submit
+document.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        const registerBox = document.getElementById('registerBox');
+        if (registerBox.style.display === 'block') {
+            registerUser();
+        } else {
+            loginUser();
+        }
+    }
+});
+
+// Check if already logged in
+window.onload = async () => {
+    try {
+        const res = await fetch(`${SERVER_URL}/me`, {
+            credentials: "include"
+        });
+        const data = await res.json();
+        
+        if (data.logged_in) {
+            console.log("Already logged in as:", data.username);
+            if (data.role === 'admin') {
+                window.location.href = "admin.html";
+            } else {
+                window.location.href = "index.html";
+            }
+        }
+    } catch (err) {
+        console.log("Not logged in");
+    }
+};
+</script>
+
+</body>
+</html>
